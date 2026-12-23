@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Prime Video</title>
+<meta name="theme-color" content="#0b0d14">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="/favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/pv.css">
+<link rel="stylesheet" href="/css/md-player.css">
+</head>
+<body>
+<header class="pv-top">
+  <a class="pv-logo" href="/" aria-label="Home"><img class="logo-custom" src="/brand/logo.png" alt="" height="44" style="height:44px;width:auto"></a>
+  <a class="pv-tag" href="#/">Prime Video</a>
+  <form class="pv-search" id="pvSearch" role="search">
+    <input id="pvQ" type="search" placeholder="Search Prime Video…" autocomplete="off" enterkeyhint="search">
+  </form>
+  <a class="mdp-liblink" href="#/library">Library</a>
+  <a class="mdp-liblink" href="/local">My files</a>
+  <nav class="pv-nav"><a href="/">Home</a><a href="/mx">MX Player</a></nav>
+</header>
+<main id="app" class="pv-app"></main>
+<div class="pv-toast" id="pvToast" hidden></div>
+<script src="/js/hls.min.js"></script>
+<script src="/js/md-player.js"></script>
+<script src="/js/pv.js"></script>
+</body>
+</html>

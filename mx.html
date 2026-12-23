@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MX Player</title>
+<meta name="theme-color" content="#0b0d14">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="/favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/mx.css">
+<link rel="stylesheet" href="/css/md-player.css">
+</head>
+<body>
+<header class="mx-top">
+  <a class="mx-logo" href="/" aria-label="Home"><img class="logo-custom" src="/brand/logo.png" alt="" height="44" style="height:44px;width:auto"></a>
+  <a class="mx-tag" href="#/">MX Player</a>
+  <form class="mx-search" id="mxSearch" role="search">
+    <input id="mxQ" type="search" placeholder="Search MX Player…" autocomplete="off" enterkeyhint="search">
+  </form>
+  <a class="mdp-liblink" href="#/library">Library</a>
+  <a class="mdp-liblink" href="/local">My files</a>
+  <nav class="mx-nav"><a href="/">Home</a><a href="/pv">Prime Video</a></nav>
+</header>
+<main id="app" class="mx-app"></main>
+<div class="mx-toast" id="mxToast" hidden></div>
+<script src="/js/hls.min.js"></script>
+<script src="/js/md-player.js"></script>
+<script src="/js/mx.js"></script>
+</body>
+</html>

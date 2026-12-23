@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>My files</title>
+<meta name="theme-color" content="#0b0d14">
+<meta name="color-scheme" content="dark">
+<link rel="stylesheet" href="/css/pv.css">
+<link rel="stylesheet" href="/css/md-player.css">
+</head>
+<body>
+<header class="pv-top"><a class="mdp-liblink" href="/">Home</a></header>
+<main class="pv-app">
+  <h1 id="name">Play your own files</h1>
+  <div class="pv-ctl">
+    <label class="pv-btn pri">Open video<input id="vfile" type="file" accept="video/*,.mkv" hidden></label>
+    <label class="pv-btn">Add subtitles<input id="sfile" type="file" accept=".srt,.vtt" multiple hidden></label>
+  </div>
+  <div class="pv-player" id="box" hidden><video id="vid" playsinline></video><div class="pv-msg" id="msg" hidden></div></div>
+  <p>Files stay on your phone. Nothing is uploaded.</p>
+</main>
+<script src="/js/md-player.js"></script>
+<script src="/js/local.js"></script>
+</body>
+</html>
