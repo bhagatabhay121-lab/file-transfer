@@ -113,8 +113,8 @@ async function mediaProxy(req, res, target, kind) {
     const r = await fetch(t, { headers: h, redirect: "follow" });
     console.log("[media]", r.status, t.host + t.pathname.slice(0, 60));
     // MX Player / Prime Video playlists: rewrite every segment / key / sub-playlist URI so it is fetched through this proxy too
-    if ((kind === "mx" || kind === "pv") && r.ok && (/mpegurl/i.test(r.headers.get("content-type") || "") || /\.m3u8$/i.test(t.pathname))) {
-      const wrap = u => { try { return "/_p/?k=" + kind + "&u=" + encodeURIComponent(new URL(u, t).href); } catch (e) { return u; } };
+    if (r.ok && (/mpegurl/i.test(r.headers.get("content-type") || "") || /\.m3u8(?:$|[?#])/i.test(t.href))) {
+      const wrap = u => { try { return "/_p/?k=" + encodeURIComponent(kind || "") + "&u=" + encodeURIComponent(new URL(u, t).href); } catch (e) { return u; } };
       const text = (await r.text()).split(/\r?\n/).map(line => {
         if (!line.trim()) return line;
         if (line.startsWith("#")) return line.replace(/URI="([^"]+)"/g, (_, u) => 'URI="' + wrap(u) + '"');
@@ -124,6 +124,11 @@ async function mediaProxy(req, res, target, kind) {
       return res.end(text);
     }
     const out = { ...CORS };
+    // Persist the upstream /range host in a first-party cookie. Vercel functions are
+    // stateless, so relying only on the in-memory streamBase variable is unsafe.
+    if (/^\/range\//.test(t.pathname)) {
+      out["Set-Cookie"] = "md_stream_host=" + encodeURIComponent(t.origin) + "; Path=/; Max-Age=7200; SameSite=Lax" + ((req.headers["x-forwarded-proto"] || "").includes("https") ? "; Secure" : "");
+    }
     for (const k of ["content-type", "content-range", "accept-ranges"]) if (r.headers.get(k)) out[k] = r.headers.get(k);
     if (r.headers.get("content-length") && !r.headers.get("content-encoding")) out["content-length"] = r.headers.get("content-length");
     res.writeHead(r.status, out);
@@ -215,7 +220,7 @@ async function proxy(req, res, urlPath) {
 
     let buf = Buffer.from(await r.arrayBuffer());
     if (/text\/html/i.test(ct || "") && r.status === 200) {
-      buf = Buffer.from(rewriteHtml(buf.toString("utf8"), /^\/(series|watch)\//.test(urlPath), "http://" + (req.headers.host || "127.0.0.1:" + PORT)), "utf8");
+      buf = Buffer.from(rewriteHtml(buf.toString("utf8"), /^\/(series|watch)\//.test(urlPath), requestOrigin), "utf8");
     } else if (/javascript/i.test(ct || "") && r.status === 200) {
       buf = Buffer.from(brandJs(buf.toString("utf8")), "utf8");
     }
@@ -227,8 +232,10 @@ async function proxy(req, res, urlPath) {
   }
 }
 
-http.createServer((req, res) => {
-  const u = new URL(req.url, "http://localhost");
+async function handler(req, res) {
+  const protocol = (req.headers["x-forwarded-proto"] || "http").split(",")[0].trim();
+  const requestOrigin = protocol + "://" + (req.headers["x-forwarded-host"] || req.headers.host || "127.0.0.1:" + PORT);
+  const u = new URL(req.url, requestOrigin);
   const pathname = decodeURIComponent(u.pathname);
   const full = pathname + u.search;
 
@@ -274,7 +281,7 @@ http.createServer((req, res) => {
     return fs.readFile(path.join(ROOT, "mx.html"), "utf8", (err, html) => {
       if (err) { res.writeHead(500); return res.end("Cannot read mx.html"); }
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
-      res.end(rewriteHtml(html, false, "http://" + (req.headers.host || "127.0.0.1:" + PORT)));
+      res.end(rewriteHtml(html, false, requestOrigin));
     });
   }
 
@@ -290,7 +297,7 @@ http.createServer((req, res) => {
     return fs.readFile(path.join(ROOT, "pv.html"), "utf8", (err, html) => {
       if (err) { res.writeHead(500); return res.end("Cannot read pv.html"); }
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
-      res.end(rewriteHtml(html, false, "http://" + (req.headers.host || "127.0.0.1:" + PORT)));
+      res.end(rewriteHtml(html, false, requestOrigin));
     });
   }
 
@@ -299,7 +306,7 @@ http.createServer((req, res) => {
     return fs.readFile(path.join(ROOT, "local.html"), "utf8", (err, html) => {
       if (err) { res.writeHead(500); return res.end("Cannot read local.html"); }
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
-      res.end(rewriteHtml(html, false, "http://" + (req.headers.host || "127.0.0.1:" + PORT)));
+      res.end(rewriteHtml(html, false, requestOrigin));
     });
   }
 
@@ -308,15 +315,25 @@ http.createServer((req, res) => {
     return fs.readFile(path.join(ROOT, "index.html"), "utf8", (err, html) => {
       if (err) { res.writeHead(500); return res.end("Cannot read index.html"); }
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
-      res.end(rewriteHtml(html, false, "http://" + (req.headers.host || "127.0.0.1:" + PORT)));
+      res.end(rewriteHtml(html, false, requestOrigin));
     });
   }
 
   // Analytics / telemetry endpoints that only exist on the real site: answer "no content"
   if (pathname.startsWith("/cdn-cgi/") || pathname === "/a.js") { res.writeHead(204); return res.end(); }
 
-  // 1b. Segment URLs resolved against our origin (see streamBase above) -> stream host
-  if (/^\/range\//.test(pathname) && streamBase) return mediaProxy(req, res, streamBase + full);
+  // 1b. Segment URLs resolved against our origin -> stream host. The cookie is
+  // authoritative across Vercel serverless invocations; the global is a local-dev fallback.
+  if (/^\/range\//.test(pathname)) {
+    const cookies = Object.fromEntries(String(req.headers.cookie || "").split(";").map(v => { const i = v.indexOf("="); return i < 0 ? ["", ""] : [v.slice(0, i).trim(), v.slice(i + 1).trim()]; }));
+    let base = streamBase;
+    try {
+      const candidate = decodeURIComponent(cookies.md_stream_host || "");
+      const parsed = new URL(candidate);
+      if (/^https?:$/.test(parsed.protocol) && !/^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.|\[)/i.test(parsed.hostname)) base = parsed.origin;
+    } catch (_) {}
+    if (base) return mediaProxy(req, res, base + full);
+  }
 
   // 1c. Player telemetry that only the real site accepts
   if (pathname === "/api/player-log.php") { res.writeHead(204); return res.end(); }
@@ -338,4 +355,11 @@ http.createServer((req, res) => {
 
   // 5. Everything else (/api/*, /favicon.ico, /watchlist, ...) from the live site
   return proxy(req, res, full);
-}).listen(PORT, "127.0.0.1", () => console.log(`Running at http://127.0.0.1:${PORT}  (live site: ${REMOTE}, media proxy: ${MEDIA_PROXY ? "ON" : "off"})\nserver.js v8 - brand: ${NAME}. MX Player at /mx. Filters load live; ads, popups and redirects blocked. Close old tabs and reload.`));
+}
+
+// Vercel serverless entry point. The same handler is also used by the local Node server.
+module.exports = handler;
+
+if (require.main === module) {
+  http.createServer(handler).listen(PORT, "0.0.0.0", () => console.log(`Running at http://127.0.0.1:${PORT}  (live site: ${REMOTE}, media proxy: ${MEDIA_PROXY ? "ON" : "off"})\nserver.js v9 - brand: ${NAME}. MX Player at /mx. Filters load live; ads, popups and redirects blocked.`));
+}

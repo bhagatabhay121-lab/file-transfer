@@ -1,0 +1,12 @@
+{
+  "name": "moviedox-vercel",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MovieDox Node.js application configured for Vercel serverless deployment",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "start": "node server.js"
+  }
+}

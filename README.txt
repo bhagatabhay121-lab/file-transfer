@@ -98,3 +98,23 @@ Sleep timer: in the speed menu (15/30/60 min or end of video).
 Library (/pv#/library, /mx#/library): My List and watch history, kept in this browser.
 Install: open in Chrome on the device running the server, then menu > Install app / Add to Home screen.
 My files (/local): play a video and .srt/.vtt subtitles from the device.
+
+
+VERCEL DEPLOYMENT
+=================
+This ZIP now includes vercel.json, package.json and api/index.js for Vercel's Node.js
+serverless runtime. Import the repository/ZIP into Vercel with Root Directory ./ and
+Framework Preset Other. Leave Build Command and Output Directory empty; keep Install
+Command automatic. The project uses Node.js 22.x.
+
+Important deployment notes:
+- The original local server is preserved: `node server.js` still runs on port 5500.
+- Vercel routes requests through api/index.js and reads the existing HTML/CSS/JS/brand files.
+- Stream range-host routing is stored in a first-party cookie so it can work across
+  separate serverless invocations, rather than relying only on in-memory state.
+- Vercel serverless functions have execution-time, response-size and bandwidth limits.
+  Long video streams and high traffic may exceed Hobby-plan limits or become expensive;
+  test playback with short clips before relying on this for production. A dedicated media
+  delivery service may be needed for reliable high-volume video playback.
+- Third-party catalogs and stream providers can change or block requests at any time.
+  This deployment setup cannot guarantee availability or rights to any third-party content.
